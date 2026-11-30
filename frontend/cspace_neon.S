@@ -26,13 +26,13 @@ FUNCTION(bgr555_to_rgb565): @ dst, src, pixels
     tst         r0, #8
     beq         0f
     @ align the dst
-    vld1.16     {d0}, [r1]!
+    vld1.8     {d0}, [r1]!
     sub         r2, r2, #4
     vshl.u16    d0, d0, #1
     vshl.u16    d1, d0, #10
     vsri.u16    d1, d0, #11
     vbit        d1, d0, d30
-    vst1.16     {d1}, [r0]!
+    vst1.8     {d1}, [r0]!
 0:
     subs        r2, r2, #32
     blt         btr16_end64
@@ -40,8 +40,8 @@ FUNCTION(bgr555_to_rgb565): @ dst, src, pixels
     pld         [r1, #64*2]
     @ Pulls 15-bit BGR color values (which are actually 16 bits) into q0-q3.
     @ example:  q0 = 0111 1110 0101 0011
-    vld1.16     {d0-d3}, [r1]!
-    vld1.16     {d4-d7}, [r1]!
+    vld1.8     {d0-d3}, [r1]!
+    vld1.8     {d4-d7}, [r1]!
     @ Shift BGR color 1 bit to the left, discarding MSB and preparing for vbit.
     @ MSB is used for transparency (not needed here, and can mess with green).
     @ example:  q0 = 1111 1100 1010 0110
@@ -80,13 +80,13 @@ btr16_end64:
 
     @ handle the remainder (reasonably rare)
 0:
-    vld1.16     {q0}, [r1]!
+    vld1.8     {q0}, [r1]!
     vshl.u16    q0, q0, #1
     vshl.u16    q1, q0, #10
     vsri.u16    q1, q0, #11
     vbit        q1, q0, q15
     subs        r2, r2, #8
-    vst1.16     {q1}, [r0]!
+    vst1.8     {q1}, [r0]!
     bge         0b
 
 btr16_end16:
@@ -96,12 +96,12 @@ btr16_end16:
     bxlt        lr
 
     @ very rare
-    vld1.16     {d0}, [r1]!
+    vld1.8     {d0}, [r1]!
     vshl.u16    d0, d0, #1
     vshl.u16    d1, d0, #10
     vsri.u16    d1, d0, #11
     vbit        d1, d0, d30
-    vst1.16     {d1}, [r0]!
+    vst1.8     {d1}, [r0]!
     bx          lr
 
 
@@ -114,8 +114,8 @@ FUNCTION(bgr555_to_rgb565_b): @ dst, src, pixels, int brightness2k // 0-0x0800
     vdup.16     q14, r3
 0:
     pld         [r1, #64*2]
-    vld1.16     {d0-d3}, [r1]!
-    vld1.16     {d4-d7}, [r1]!
+    vld1.8     {d0-d3}, [r1]!
+    vld1.8     {d4-d7}, [r1]!
     vand.u16    q8,  q0, q14
     vand.u16    q9,  q1, q14
     vand.u16    q10, q2, q14
@@ -171,16 +171,16 @@ FUNCTION(bgr555_to_rgb565_b): @ dst, src, pixels, int brightness2k // 0-0x0800
 0:
     subs        r2, r2, #4
     blt         btr16b_end
-    vst1.16     {q4}, [r0]!
+    vst1.8     {q4}, [r0]!
     subs        r2, r2, #4
     blt         btr16b_end
-    vst1.16     {q5}, [r0]!
+    vst1.8     {q5}, [r0]!
     subs        r2, r2, #4
     blt         btr16b_end
-    vst1.16     {q6}, [r0]!
+    vst1.8     {q6}, [r0]!
     subs        r2, r2, #4
     blt         btr16b_end
-    vst1.16     {q7}, [r0]!
+    vst1.8     {q7}, [r0]!
 
 btr16b_end:
     vpop        {q4-q7}

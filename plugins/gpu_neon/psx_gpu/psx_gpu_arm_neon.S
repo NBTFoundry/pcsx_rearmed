@@ -597,9 +597,9 @@ function(compute_all_gradients)
   ldrsh y_c, [v_c, #10];                                                       \
                                                                                \
   add temp, psx_gpu, #psx_gpu_uvrg_offset;                                     \
-  vld1.32 { uvrg }, [temp];                                                    \
+  vld1.8 { uvrg }, [temp];                                                     \
   add temp, psx_gpu, #psx_gpu_uvrg_dy_offset;                                  \
-  vld1.32 { uvrg_dy }, [temp];                                                 \
+  vld1.8 { uvrg_dy }, [temp];                                                  \
   ldr reciprocal_table_ptr, [psx_gpu, #psx_gpu_reciprocal_table_ptr_offset];   \
                                                                                \
   vmov.u32 c_0x01, #0x01                                                       \
@@ -1191,7 +1191,7 @@ function(setup_spans_up_down)
 
  4:
   add temp, psx_gpu, #psx_gpu_uvrg_offset
-  vld1.32 { uvrg }, [temp]
+  vld1.8 { uvrg }, [temp]
   mov y_a, middle_y
   
   setup_spans_load_b()
@@ -2039,7 +2039,7 @@ function(setup_blocks_unshaded_untextured_undithered_unswizzled_direct)
   beq 3f
 
  2:
-  vst1.u32 { colors }, [fb_ptr]!
+  vst1.u8 { colors }, [fb_ptr]!
   subs span_num_blocks, span_num_blocks, #1
 
   bne 2b
@@ -2051,12 +2051,15 @@ function(setup_blocks_unshaded_untextured_undithered_unswizzled_direct)
   beq 5f
 
   tst right_mask, #0xF
-  streq color, [fb_ptr], #4
+  strheq color, [fb_ptr], #2
+  strheq color, [fb_ptr], #2
   moveq right_mask, right_mask, lsr #4
-  streq color, [fb_ptr], #4
+  strheq color, [fb_ptr], #2
+  strheq color, [fb_ptr], #2
 
   tst right_mask, #0x3
-  streq color, [fb_ptr], #4
+  strheq color, [fb_ptr], #2
+  strheq color, [fb_ptr], #2
   moveq right_mask, right_mask, lsr #2
 
   tst right_mask, #0x1
@@ -2070,7 +2073,7 @@ function(setup_blocks_unshaded_untextured_undithered_unswizzled_direct)
   ldmia sp!, { r4 - r11, pc }
                                                                            
  5:
-  vst1.u32 { colors }, [fb_ptr]
+  vst1.u8 { colors }, [fb_ptr]
   bal 1b
 
 
@@ -2569,7 +2572,7 @@ function(setup_blocks_shaded_untextured_##dithering##_unswizzled_direct)       \
   vmovn.u16 g_whole_8, g_whole;                                                \
   vmovn.u16 b_whole_8, b_whole;                                                \
                                                                                \
-  vst1.u32 { pixels }, [fb_ptr]!;                                              \
+  vst1.u8 { pixels }, [fb_ptr]!;                                               \
   subs span_num_blocks, span_num_blocks, #1;                                   \
   bne 2b;                                                                      \
                                                                                \
@@ -2608,36 +2611,41 @@ function(setup_blocks_shaded_untextured_##dithering##_unswizzled_direct)       \
   bal 1f;                                                                      \
                                                                                \
  5:                                                                            \
-  vst1.u32 { pixels_low[0] }, [fb_ptr];                                        \
+  vst1.u16 { pixels_low[0] }, [fb_ptr]!;                                       \
+  vst1.u16 { pixels_low[1] }, [fb_ptr];                                        \
+  sub fb_ptr, fb_ptr, #2;                                                      \
   bal 1f;                                                                      \
                                                                                \
  6:                                                                            \
-  vst1.u32 { pixels_low[0] }, [fb_ptr]!;                                       \
+  vst1.u16 { pixels_low[0] }, [fb_ptr]!;                                       \
+  vst1.u16 { pixels_low[1] }, [fb_ptr]!;                                       \
   vst1.u16 { pixels_low[2] }, [fb_ptr];                                        \
   bal 1f;                                                                      \
                                                                                \
  7:                                                                            \
-  vst1.u32 { pixels_low }, [fb_ptr];                                           \
+  vst1.u8 { pixels_low }, [fb_ptr];                                            \
   bal 1f;                                                                      \
                                                                                \
  8:                                                                            \
-  vst1.u32 { pixels_low }, [fb_ptr]!;                                          \
+  vst1.u8 { pixels_low }, [fb_ptr]!;                                           \
   vst1.u16 { pixels_high[0] }, [fb_ptr];                                       \
   bal 1f;                                                                      \
                                                                                \
  9:                                                                            \
-  vst1.u32 { pixels_low }, [fb_ptr]!;                                          \
-  vst1.u32 { pixels_high[0] }, [fb_ptr]!;                                      \
+  vst1.u8 { pixels_low }, [fb_ptr]!;                                           \
+  vst1.u16 { pixels_high[0] }, [fb_ptr]!;                                      \
+  vst1.u16 { pixels_high[1] }, [fb_ptr]!;                                      \
   bal 1f;                                                                      \
                                                                                \
  10:                                                                           \
-  vst1.u32 { pixels_low }, [fb_ptr]!;                                          \
-  vst1.u32 { pixels_high[0] }, [fb_ptr]!;                                      \
+  vst1.u8 { pixels_low }, [fb_ptr]!;                                           \
+  vst1.u16 { pixels_high[0] }, [fb_ptr]!;                                      \
+  vst1.u16 { pixels_high[1] }, [fb_ptr]!;                                      \
   vst1.u16 { pixels_high[2] }, [fb_ptr];                                       \
   bal 1f;                                                                      \
                                                                                \
  11:                                                                           \
-  vst1.u32 { pixels }, [fb_ptr];                                               \
+  vst1.u8 { pixels }, [fb_ptr];                                                \
   bal 1f;                                                                      \
                                                                                \
  1:                                                                            \
@@ -3182,14 +3190,14 @@ function(texture_blocks_16bpp)
 
 #define shade_blocks_textured_modulated_store_draw_mask_direct(offset)         \
   ldr fb_ptr, [block_ptr_load_b, #(offset - 64)];                              \
-  vld1.u32 { fb_pixels }, [fb_ptr];                                            \
+  vld1.u8 { fb_pixels }, [fb_ptr];                                             \
   vbit.u16 pixels, fb_pixels, draw_mask                                        \
 
 #define shade_blocks_textured_modulated_store_pixels_indirect()                \
   vst1.u32 { pixels }, [block_ptr_store, :128], c_48                           \
 
 #define shade_blocks_textured_modulated_store_pixels_direct()                  \
-  vst1.u32 { pixels }, [fb_ptr]                                                \
+  vst1.u8 { pixels }, [fb_ptr]                                                 \
 
 
 #define shade_blocks_textured_modulated_load_rg_shaded()                       \
@@ -3476,7 +3484,7 @@ function(shade_blocks_textured_unmodulated_direct)
   ldr fb_ptr_next, [block_ptr_load, #44]
 
   vld1.u32 { pixels }, [block_ptr_load, :128], c_64
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
   vceq.u16 zero_mask, pixels, #0
   vtst.u16 draw_mask, draw_mask, test_mask
 
@@ -3505,10 +3513,10 @@ function(shade_blocks_textured_unmodulated_direct)
   cmp fb_ptr_cmp, #28
   bls 4f
 
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
   vceq.u16 zero_mask, pixels, #0
 
-  vst1.u16 { fb_pixels }, [fb_ptr]
+  vst1.u8 { fb_pixels }, [fb_ptr]
   vtst.u16 draw_mask, draw_mask, test_mask
 
  3:
@@ -3519,16 +3527,16 @@ function(shade_blocks_textured_unmodulated_direct)
   vorr.u16 draw_mask_combined, draw_mask, zero_mask
   vbif.u16 fb_pixels_next, pixels, draw_mask_combined
 
-  vst1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vst1.u8 { fb_pixels_next }, [fb_ptr_next]
 
   restore_abi_regs()
   ldmia sp!, { r4, pc }
 
  4:
-  vst1.u16 { fb_pixels }, [fb_ptr]
+  vst1.u8 { fb_pixels }, [fb_ptr]
   vceq.u16 zero_mask, pixels, #0
 
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
   vtst.u16 draw_mask, draw_mask, test_mask
 
   bal 3b
@@ -3561,7 +3569,7 @@ function(shade_blocks_unshaded_untextured_direct)
 
   ldr fb_ptr_next, [block_ptr_load], #64
 
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
   beq 1f
 
  0:
@@ -3577,8 +3585,8 @@ function(shade_blocks_unshaded_untextured_direct)
   cmp fb_ptr_cmp, #28
   bls 4f
 
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
-  vst1.u16 { fb_pixels }, [fb_ptr]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
+  vst1.u8 { fb_pixels }, [fb_ptr]
 
  3:
   subs num_blocks, num_blocks, #1
@@ -3586,14 +3594,14 @@ function(shade_blocks_unshaded_untextured_direct)
 
  1:
   vbif.u16 fb_pixels_next, pixels, draw_mask
-  vst1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vst1.u8 { fb_pixels_next }, [fb_ptr_next]
 
   restore_abi_regs()
   ldmia sp!, { r4, pc }
 
  4:
-  vst1.u16 { fb_pixels }, [fb_ptr]
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next]
+  vst1.u8 { fb_pixels }, [fb_ptr]
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next]
   bal 3b
 
 
@@ -3712,7 +3720,7 @@ function(blend_blocks_##texturing##_average_##mask_evaluate)                   \
   vld1.u32 { pixels_next }, [pixel_ptr, :128], c_64;                           \
                                                                                \
   vorr.u16 d128_0x0421, #0x0021;                                               \
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next];                                  \
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next];                                   \
                                                                                \
   veor.u16 blend_pixels_next, pixels_next, fb_pixels_next;                     \
   vbic.u16 pixels_no_msb, pixels_next, d128_0x8000;                            \
@@ -3746,7 +3754,7 @@ function(blend_blocks_##texturing##_average_##mask_evaluate)                   \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next];                                  \
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next];                                   \
   veor.u16 blend_pixels_next, pixels_next, fb_pixels_next;                     \
                                                                                \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
@@ -3758,7 +3766,7 @@ function(blend_blocks_##texturing##_average_##mask_evaluate)                   \
   vbic.u16 fb_pixels_no_msb, fb_pixels_next, d128_0x8000;                      \
   vsub.u16 blend_pixels_next, pixels_no_msb, blend_pixels_next;                \
   blend_blocks_average_mask_set_##mask_evaluate();                             \
-  vst1.u16 { fb_pixels }, [fb_ptr];                                            \
+  vst1.u8 { fb_pixels }, [fb_ptr];                                             \
                                                                                \
  3:                                                                            \
   subs num_blocks, num_blocks, #1;                                             \
@@ -3774,7 +3782,7 @@ function(blend_blocks_##texturing##_average_##mask_evaluate)                   \
                                                                                \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
   vbif.u16 fb_pixels_next, blend_pixels, draw_mask_next;                       \
-  vst1.u16 { fb_pixels_next }, [fb_ptr_next];                                  \
+  vst1.u8 { fb_pixels_next }, [fb_ptr_next];                                   \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
@@ -3782,9 +3790,9 @@ function(blend_blocks_##texturing##_average_##mask_evaluate)                   \
  2:                                                                            \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
   vbif.u16 fb_pixels, blend_pixels, draw_mask;                                 \
-  vst1.u16 { fb_pixels }, [fb_ptr];                                            \
+  vst1.u8 { fb_pixels }, [fb_ptr];                                             \
                                                                                \
-  vld1.u16 { fb_pixels_next }, [fb_ptr_next];                                  \
+  vld1.u8 { fb_pixels_next }, [fb_ptr_next];                                   \
   veor.u16 blend_pixels_next, pixels_next, fb_pixels_next;                     \
   vbic.u16 pixels_no_msb, pixels_next, d128_0x8000;                            \
   vand.u16 blend_pixels_next, blend_pixels_next, d128_0x0421;                  \
@@ -3836,7 +3844,7 @@ function(blend_blocks_textured_add_##mask_evaluate)                            \
   ldr fb_ptr_next, [pixel_ptr, #28];                                           \
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64;                                \
   vclt.s16 blend_mask, pixels, #0;                                             \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
                                                                                \
@@ -3878,13 +3886,13 @@ function(blend_blocks_textured_add_##mask_evaluate)                            \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vand.u16 fb_pixels_masked, fb_pixels, blend_mask;                            \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
   vand.u16 fb_pixels_rb, fb_pixels_masked, d128_0x7C1F;                        \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
                                                                                \
  3:                                                                            \
   vand.u16 fb_pixels_g, fb_pixels_masked, d128_0x03E0;                         \
@@ -3899,16 +3907,16 @@ function(blend_blocks_textured_add_##mask_evaluate)                            \
  1:                                                                            \
   vorr.u16 blend_pixels, fb_pixels_rb, fb_pixels_g;                            \
   vbit.u16 blend_pixels, fb_pixels, draw_mask;                                 \
-  vst1.u16 { blend_pixels }, [fb_ptr_next];                                    \
+  vst1.u8 { blend_pixels }, [fb_ptr_next];                                     \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
                                                                                \
  2:                                                                            \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vand.u16 fb_pixels_masked, fb_pixels, blend_mask;                            \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
@@ -3939,7 +3947,7 @@ function(blend_blocks_untextured_add_##mask_evaluate)                          \
   vld1.u32 { draw_mask }, [draw_mask_ptr, :128], c_64;                         \
   ldr fb_ptr_next, [pixel_ptr, #28];                                           \
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64;                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
                                                                                \
@@ -3974,12 +3982,12 @@ function(blend_blocks_untextured_add_##mask_evaluate)                          \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
                                                                                \
  3:                                                                            \
   vand.u16 fb_pixels_g, fb_pixels, d128_0x03E0;                                \
@@ -3995,16 +4003,16 @@ function(blend_blocks_untextured_add_##mask_evaluate)                          \
   vorr.u16 blend_pixels, fb_pixels_rb, fb_pixels_g;                            \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
   vbit.u16 blend_pixels, fb_pixels, draw_mask;                                 \
-  vst1.u16 { blend_pixels }, [fb_ptr_next];                                    \
+  vst1.u8 { blend_pixels }, [fb_ptr_next];                                     \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
                                                                                \
  2:                                                                            \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
   vand.u16 pixels_rb, pixels, d128_0x7C1F;                                     \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
@@ -4074,7 +4082,7 @@ function(blend_blocks_##texturing##_subtract_##mask_evaluate)                  \
   ldr fb_ptr_next, [pixel_ptr, #28];                                           \
   vld1.u32 { pixels_next }, [pixel_ptr, :128], c_64;                           \
   blend_blocks_subtract_set_blend_mask_##texturing();                          \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_subtract_mask_set_##mask_evaluate();                            \
   vand.u16 pixels_rb, pixels_next, d128_0x7C1F;                                \
                                                                                \
@@ -4109,12 +4117,12 @@ function(blend_blocks_##texturing##_subtract_##mask_evaluate)                  \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_subtract_mask_set_##mask_evaluate();                            \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
   vand.u16 fb_pixels_g, fb_pixels, d128_0x03E0;                                \
   vqsub.u8 fb_pixels_rb, fb_pixels_rb, pixels_rb;                              \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
   vqsub.u16 fb_pixels_g, fb_pixels_g, pixels_g;                                \
                                                                                \
  3:                                                                            \
@@ -4129,14 +4137,14 @@ function(blend_blocks_##texturing##_subtract_##mask_evaluate)                  \
   blend_blocks_subtract_set_stp_##texturing();                                 \
   blend_blocks_subtract_combine_##texturing();                                 \
   vbit.u16 blend_pixels, fb_pixels, draw_mask;                                 \
-  vst1.u16 { blend_pixels }, [fb_ptr_next];                                    \
+  vst1.u8 { blend_pixels }, [fb_ptr_next];                                     \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
                                                                                \
  2:                                                                            \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_subtract_mask_set_##mask_evaluate();                            \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
   vand.u16 fb_pixels_g, fb_pixels, d128_0x03E0;                                \
@@ -4178,7 +4186,7 @@ function(blend_blocks_textured_add_fourth_##mask_evaluate)                     \
   ldr fb_ptr_next, [pixel_ptr, #28];                                           \
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64;                                \
   vclt.s16 blend_mask, pixels, #0;                                             \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vshr.s16 pixels_fourth, pixels, #2;                                          \
   vand.u16 pixels_rb, pixels_fourth, d128_0x1C07;                              \
@@ -4217,12 +4225,12 @@ function(blend_blocks_textured_add_fourth_##mask_evaluate)                     \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 pixels_g, pixels_fourth, d128_0x00E0;                               \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
                                                                                \
  3:                                                                            \
   vand.u16 fb_pixels_g, fb_pixels, d128_0x03E0;                                \
@@ -4240,16 +4248,16 @@ function(blend_blocks_textured_add_fourth_##mask_evaluate)                     \
   vbif.u16 blend_pixels, pixels, blend_mask;                                   \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
   vbit.u16 blend_pixels, fb_pixels, draw_mask;                                 \
-  vst1.u16 { blend_pixels }, [fb_ptr_next];                                    \
+  vst1.u8 { blend_pixels }, [fb_ptr_next];                                     \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
                                                                                \
  2:                                                                            \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
   vand.u16 pixels_g, pixels_fourth, d128_0x00E0;                               \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
@@ -4283,7 +4291,7 @@ function(blend_blocks_untextured_add_fourth_##mask_evaluate)                   \
   vld1.u32 { draw_mask }, [draw_mask_ptr, :128], c_64;                         \
   ldr fb_ptr_next, [pixel_ptr, #28];                                           \
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64;                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   vshr.s16 pixels_fourth, pixels, #2;                                          \
   vand.u16 pixels_rb, pixels_fourth, d128_0x1C07;                              \
@@ -4319,12 +4327,12 @@ function(blend_blocks_untextured_add_fourth_##mask_evaluate)                   \
   cmp fb_ptr_cmp, #28;                                                         \
   bls 2f;                                                                      \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 pixels_g, pixels_fourth, d128_0x00E0;                               \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
                                                                                \
  3:                                                                            \
   vand.u16 fb_pixels_g, fb_pixels, d128_0x03E0;                                \
@@ -4340,16 +4348,16 @@ function(blend_blocks_untextured_add_fourth_##mask_evaluate)                   \
   vorr.u16 blend_pixels, fb_pixels_rb, fb_pixels_g;                            \
   vorr.u16 blend_pixels, blend_pixels, msb_mask;                               \
   vbit.u16 blend_pixels, fb_pixels, draw_mask;                                 \
-  vst1.u16 { blend_pixels }, [fb_ptr_next];                                    \
+  vst1.u8 { blend_pixels }, [fb_ptr_next];                                     \
                                                                                \
   restore_abi_regs();                                                          \
   ldmia sp!, { r4, pc };                                                       \
                                                                                \
  2:                                                                            \
-  vst1.u16 { blend_pixels }, [fb_ptr];                                         \
+  vst1.u8 { blend_pixels }, [fb_ptr];                                          \
   vand.u16 pixels_g, pixels_fourth, d128_0x00E0;                               \
                                                                                \
-  vld1.u16 { fb_pixels }, [fb_ptr_next];                                       \
+  vld1.u8 { fb_pixels }, [fb_ptr_next];                                        \
   blend_blocks_add_mask_set_##mask_evaluate();                                 \
   blend_blocks_add_mask_copy_##mask_evaluate();                                \
   vand.u16 fb_pixels_rb, fb_pixels, d128_0x7C1F;                               \
@@ -4379,7 +4387,7 @@ function(blend_blocks_textured_unblended_on)
   mov c_64, #64
 
   ldr fb_ptr, [pixel_ptr, #28]
-  vld1.u16 { fb_pixels }, [fb_ptr]
+  vld1.u8 { fb_pixels }, [fb_ptr]
   vld1.u32 { draw_mask }, [draw_mask_ptr, :128], c_64
   vclt.s16 write_mask, fb_pixels, #0
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64
@@ -4391,10 +4399,10 @@ function(blend_blocks_textured_unblended_on)
   vorr.u16 pixels, pixels, msb_mask
   vorr.u16 draw_mask, draw_mask, write_mask
   vbif.u16 fb_pixels, pixels, draw_mask
-  vst1.u16 { fb_pixels }, [fb_ptr]
+  vst1.u8 { fb_pixels }, [fb_ptr]
 
   ldr fb_ptr, [pixel_ptr, #28]
-  vld1.u16 { fb_pixels }, [fb_ptr]
+  vld1.u8 { fb_pixels }, [fb_ptr]
   vld1.u32 { draw_mask }, [draw_mask_ptr, :128], c_64
   vclt.s16 write_mask, fb_pixels, #0
   vld1.u32 { pixels }, [pixel_ptr, :128], c_64
@@ -4406,7 +4414,7 @@ function(blend_blocks_textured_unblended_on)
   vorr.u16 pixels, pixels, msb_mask
   vorr.u16 draw_mask, draw_mask, write_mask
   vbif.u16 fb_pixels, pixels, draw_mask
-  vst1.u16 { fb_pixels }, [fb_ptr]
+  vst1.u8 { fb_pixels }, [fb_ptr]
 
   restore_abi_regs()
   ldmia sp!, { r4, pc }
