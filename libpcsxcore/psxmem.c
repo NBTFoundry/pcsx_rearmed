@@ -369,12 +369,27 @@ u8 psxMemRead8(psxRegisters *regs, u32 mem) {
 	return 0xFF;
 }
 
+// Permissive CPU paths can issue unaligned accesses. Resolve each byte
+// separately so an access crossing a RAM mirror uses the next mapping.
+static u32 readUnaligned(psxRegisters *regs, u32 mem, unsigned bytes)
+{
+	u32 value = 0;
+	unsigned i;
+
+	for (i = 0; i < bytes; i++)
+		value |= (u32)psxMemRead8(regs, mem + i) << (8 * i);
+	return value;
+}
+
 u16 psxMemRead16(psxRegisters *regs, u32 mem) {
 	u8 *p;
 	u32 t;
 
-	if (likely(psxm_(&p, regs, mem, 0)))
+	if (likely(psxm_(&p, regs, mem, 0))) {
+		if (unlikely(mem & 1))
+			return readUnaligned(regs, mem, 2);
 		return SWAPu16(*(u16 *)p);
+	}
 
 	t = mem >> 16;
 	if (t == 0x1f80 || t == 0x9f80 || t == 0xbf80) {
@@ -390,8 +405,11 @@ u32 psxMemRead32(psxRegisters *regs, u32 mem) {
 	u8 *p;
 	u32 t;
 
-	if (likely(psxm_(&p, regs, mem, 0)))
+	if (likely(psxm_(&p, regs, mem, 0))) {
+		if (unlikely(mem & 3))
+			return readUnaligned(regs, mem, 4);
 		return SWAPu32(*(u32 *)p);
+	}
 
 	t = mem >> 16;
 	if (t == 0x1f80 || t == 0x9f80 || t == 0xbf80) {
@@ -428,11 +446,23 @@ void psxMemWrite8(psxRegisters *regs, u32 mem, u32 value) {
 	log_unhandled("unhandled w8  %08x %08x @%08x\n", mem, value, regs->pc);
 }
 
+static void writeUnaligned(psxRegisters *regs, u32 mem, u32 value, unsigned bytes)
+{
+	unsigned i;
+
+	for (i = 0; i < bytes; i++)
+		psxMemWrite8(regs, mem + i, value >> (8 * i));
+}
+
 void psxMemWrite16(psxRegisters *regs, u32 mem, u32 value) {
 	u8 *p;
 	u32 t;
 
 	if (likely(psxm_(&p, regs, mem, 1))) {
+		if (unlikely(mem & 1)) {
+			writeUnaligned(regs, mem, value, 2);
+			return;
+		}
 		*(u16 *)p = SWAPu16(value);
 #ifndef DRC_DISABLE
 		psxCpu->Clear(mem & ~3, 1);
@@ -456,6 +486,10 @@ void psxMemWrite32(psxRegisters *regs, u32 mem, u32 value) {
 	u32 t;
 
 	if (likely(psxm_(&p, regs, mem, 1))) {
+		if (unlikely(mem & 3)) {
+			writeUnaligned(regs, mem, value, 4);
+			return;
+		}
 		*(u32 *)p = SWAPu32(value);
 #ifndef DRC_DISABLE
 		psxCpu->Clear(mem & ~3, 1);
