@@ -27,6 +27,10 @@ extern "C" {
 #include "psxcommon.h"
 #include "r3000a.h"
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+void psxMemResetUnalignedLog(void);
+#endif
+
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 
 #define SWAP16(v) __builtin_bswap16(v)

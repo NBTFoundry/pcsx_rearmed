@@ -369,6 +369,26 @@ u8 psxMemRead8(psxRegisters *regs, u32 mem) {
 	return 0xFF;
 }
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+static unsigned unalignedLogMask;
+
+void psxMemResetUnalignedLog(void)
+{
+	unalignedLogMask = 0;
+}
+
+static void logUnaligned(const psxRegisters *regs, u32 mem, unsigned bytes, int writing)
+{
+	unsigned bit = 1u << (writing * 2 + (bytes == 4));
+	if (unalignedLogMask & bit)
+		return;
+	unalignedLogMask |= bit;
+	// The dynarec may update regs->pc only at a block boundary.
+	SysPrintf("unaligned op=%s%u addr=0x%08x last_pc=0x%08x\n",
+		writing ? "write" : "read", bytes * 8, mem, regs->pc);
+}
+#endif
+
 // Permissive CPU paths can issue unaligned accesses. Resolve each byte
 // separately so an access crossing a RAM mirror uses the next mapping.
 static u32 readUnaligned(psxRegisters *regs, u32 mem, unsigned bytes)
@@ -376,6 +396,9 @@ static u32 readUnaligned(psxRegisters *regs, u32 mem, unsigned bytes)
 	u32 value = 0;
 	unsigned i;
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+	logUnaligned(regs, mem, bytes, 0);
+#endif
 	for (i = 0; i < bytes; i++)
 		value |= (u32)psxMemRead8(regs, mem + i) << (8 * i);
 	return value;
@@ -450,6 +473,9 @@ static void writeUnaligned(psxRegisters *regs, u32 mem, u32 value, unsigned byte
 {
 	unsigned i;
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+	logUnaligned(regs, mem, bytes, 1);
+#endif
 	for (i = 0; i < bytes; i++)
 		psxMemWrite8(regs, mem + i, value >> (8 * i));
 }

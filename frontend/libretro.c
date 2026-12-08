@@ -127,6 +127,12 @@ static bool show_advanced_gpu_unai_settings = true;
 static float mouse_sensitivity = 1.0f;
 static unsigned int disk_current_index;
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+static unsigned diagnostic_frames;
+static bool diagnostic_exe;
+static bool diagnostic_state_loaded;
+#endif
+
 typedef enum
 {
    FRAMESKIP_NONE = 0,
@@ -1343,6 +1349,10 @@ bool retro_unserialize(const void *data, size_t size)
    ret = LoadState(data);
    if (ret)
       return false;
+#ifdef NBT_PCSX_DIAGNOSTICS
+   diagnostic_state_loaded = true;
+   diagnostic_frames = 0;
+#endif
    if (CdromFrontendId != -1 && CdromFrontendId != disk_current_index)
       disk_set_image_index(CdromFrontendId);
    return true;
@@ -1412,6 +1422,31 @@ static unsigned int disk_initial_index;
 static char disk_initial_path[PATH_MAX];
 static bool disk_ejected;
 static unsigned int disk_count;
+
+#ifdef NBT_PCSX_DIAGNOSTICS
+static void log_emulation_context(void)
+{
+   const char *gpu_thread = "off";
+   bool disc_present = !diagnostic_exe && !disk_ejected && disk_current_index < disk_count;
+#ifdef USE_ASYNC_GPU
+   if (pl_rearmed_cbs.thread_rendering < 0)
+      gpu_thread = "auto";
+   else if (pl_rearmed_cbs.thread_rendering > 0)
+      gpu_thread = "on";
+#endif
+   SysPrintf("emulation cpu=%s bios=%s video=%s gpu_thread_pref=%s media=%s disc=%u state_loaded=%u\n",
+      psxCpu == &psxInt ? "interpreter" : "dynarec", Config.HLE ? "hle" : "rom",
+      Config.PsxType == PSX_TYPE_PAL ? "pal" : "ntsc", gpu_thread,
+      diagnostic_exe ? "exe" : disc_present ? "disc" : "empty",
+      disk_current_index, (unsigned)diagnostic_state_loaded);
+   // Disc identifiers stay in manually shared logs.
+   if (disc_present && CdromId[0])
+      SysPrintf("CD-ROM ID: %.9s\n", CdromId);
+
+   // Crash reports take the tail of the process log. Refresh during long sessions.
+   diagnostic_frames = 3000;
+}
+#endif
 static struct disks_state
 {
    char *fname;
@@ -1485,6 +1520,9 @@ static bool disk_set_eject_state(bool ejected)
    }
 #endif
    disk_ejected = ejected;
+#ifdef NBT_PCSX_DIAGNOSTICS
+   diagnostic_frames = 0;
+#endif
    return true;
 }
 
@@ -1504,6 +1542,9 @@ static bool disk_set_image_index(unsigned int index)
    if (index >= sizeof(disks) / sizeof(disks[0]))
       return false;
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+   diagnostic_frames = 0;
+#endif
    CdromId[0] = '\0';
    CdromLabel[0] = '\0';
 
@@ -1951,6 +1992,11 @@ bool retro_load_game(const struct retro_game_info *info)
    is_m3u = (strcasestr(info->path, ".m3u") != NULL);
    is_exe = (strcasestr(info->path, ".exe") != NULL);
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+   psxMemResetUnalignedLog();
+   diagnostic_exe = is_exe;
+   diagnostic_state_loaded = false;
+#endif
    update_variables(false);
 
    if (plugins_opened)
@@ -2109,6 +2155,9 @@ bool retro_load_game(const struct retro_game_info *info)
    plugin_call_rearmed_cbs();
    SysReset();
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+   log_emulation_context();
+#endif
    if (is_exe)
       ret = Load(info->path);
    else
@@ -3424,6 +3473,10 @@ void retro_run(void)
       rebootemu = 0;
       prepare_bios(get_bios_config_hle());
       SysReset();
+#ifdef NBT_PCSX_DIAGNOSTICS
+      diagnostic_state_loaded = false;
+      diagnostic_frames = 0;
+#endif
       if (Config.HLE)
          LoadCdrom();
    }
@@ -3475,6 +3528,11 @@ void retro_run(void)
    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
       update_variables(true);
 
+#ifdef NBT_PCSX_DIAGNOSTICS
+   if (updated || diagnostic_frames == 0)
+      log_emulation_context();
+   diagnostic_frames--;
+#endif
    psxRegs.stop = 0;
    psxCpu->Execute(&psxRegs);
 
